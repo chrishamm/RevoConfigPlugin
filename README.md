@@ -2,7 +2,7 @@
 
 This plugin provides RepRapFirmware macro files for persistent storage of Revo tool configurations (variable nozzle diameters).
 It can be used both in SBC and standalone mode, however currently only a single tool is supported (not suitable for tool changers).
-RepRapFirmware 3.4 or newer is required to use them.
+RepRapFirmware 3.5 or newer is required to use them.
 
 This script set is licensed under the terms of the MIT license. Use at your own risk.
 
@@ -11,7 +11,8 @@ This script set is licensed under the terms of the MIT license. Use at your own 
 To install this plugin, open DWC, go to `Settings -> Plugins -> External Plugins` and click on "Install Plugin".
 Then select the plugin ZIP file and confirm the following steps.
 
-Once installed, remove your existing tool defintion from `config.g` (typically the `Tools` section) but write down the configured heater, fan, and extruder numbers mapped to your existing tool (typically `D0`, `H1`, `F0`).
+Once installed, remove your existing tool definition from `config.g` (typically the `Tools` section) but write down the configured heater, fan, and extruder numbers mapped to your existing tool (typically `D0`, `H1`, `F0`).
+Pass `F-1` if your tool has no fan.
 
 Instead of this section, you should invoke `revo/config.g` with the corresponding parameters:
 
@@ -22,6 +23,10 @@ M98 P"revo/config.g" D0 H1 F0
 ```
 
 This will restore the last configured Revo insert on the next restart of the firmware.
+Tool offsets are kept when the insert is changed, so a `G10 P0 ...` line may follow the `M98` call if your tool needs one.
+
+The last configured insert is stored in `revo/restore-tool.g`, which is not part of the plugin, so updating or reinstalling the plugin keeps it.
+Upgrading from version 1.3.0 or older removes it once, so select your insert again after that upgrade.
 
 ## Usage
 
@@ -34,10 +39,10 @@ Upon installation, you can see a new `Revo` directory in the `Macros` list which
 - 0.25mm Nozzle (Yellow)
 - 0.4mm Nozzle (Red)
 - 0.6mm Nozzle (Blue)
-- 0.8mm Nozzle (Green) 
+- 0.8mm Nozzle (Green)
 
 Using these macros you can reconfigure your Revo hotend whenever you've changed the nozzle insert.
-Changes are saved permantently on the SD card for your convenience and the last configuration is restored on reboot.
+Changes are saved permanently on the SD card for your convenience and the last configuration is restored on reboot.
 The plain brass inserts sit at the top level and each of the other product lines has its own sub-directory.
 
 The configured insert is reflected in the tool name, so DWC shows e.g. `Revo ObXidian HF Nozzle 0.6mm` for the 0.6mm ObXidian High Flow insert.
@@ -57,7 +62,7 @@ The two flags are independent, because an ObXidian insert may be a high flow one
 
 ## Demo configuration for custom filaments
 
-Here my demo configuration for a PETG filament definition that uses different PA and firmware retraction values for the 0.4 and 0.8mm nozzles.
+Here is my demo configuration for a PETG filament definition that uses different PA and firmware retraction values for the 0.4 and 0.8mm nozzles.
 The corresponding `load.g` script uses StallGuard when loading a filament. Bear in mind that these files are only demos and further fine-tuning may be required for your setup.
 
 ### Main config.g
@@ -165,8 +170,10 @@ M98 P"revo/check-nozzle.g" S0.6 H1 O0
 ```
 
 Both are only checked when they are present, so existing job files that pass `S` alone keep working.
-PrusaSlicer 2.9 and newer can derive the high flow flag from the printer profile:
+PrusaSlicer 2.9 and newer can derive the high flow flag from the printer profile and demand a hardened insert for abrasive filaments:
 
 ```
-M98 P"revo/check-nozzle.g" S[nozzle_diameter] H{if nozzle_high_flow}1{else}0{endif}
+M98 P"revo/check-nozzle.g" S[nozzle_diameter] H{if nozzle_high_flow[0]}1{else}0{endif}{if filament_abrasive[0]} O1{endif}
 ```
+
+PrusaSlicer has no printer setting for a hardened nozzle, so `O1` is only passed for abrasive filaments and other filaments may still print with an ObXidian insert.
